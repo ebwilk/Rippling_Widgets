@@ -54,10 +54,22 @@
         const AlertCircle = ({ size = 24, className = "" }) => (
             <svg xmlns="http://www.w3.org/2000/svg" width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className={className}><circle cx="12" cy="12" r="10"/><line x1="12" x2="12" y1="8" y2="12"/><line x1="12" x2="12.01" y1="16" y2="16"/></svg>
         );
+        const Home = ({ size = 24, className = "" }) => (
+            <svg xmlns="http://www.w3.org/2000/svg" width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className={className}><path d="m3 9 9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/><polyline points="9 22 9 12 15 12 15 22"/></svg>
+        );
+        const RefreshCw = ({ size = 24, className = "" }) => (
+            <svg xmlns="http://www.w3.org/2000/svg" width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className={className}><path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/><path d="M3 3v5h5"/></svg>
+        );
+        const Coffee = ({ size = 24, className = "" }) => (
+            <svg xmlns="http://www.w3.org/2000/svg" width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className={className}><path d="M17 8h1a4 4 0 1 1 0 8h-1"/><path d="M3 8h14v9a4 4 0 0 1-4 4H7a4 4 0 0 1-4-4Z"/><line x1="9" x2="9" y1="1" y2="4"/><line x1="15" x2="15" y1="1" y2="4"/></svg>
+        );
+        const XIcon = ({ size = 24, className = "" }) => (
+            <svg xmlns="http://www.w3.org/2000/svg" width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className={className}><line x1="18" x2="6" y1="6" y2="18"/><line x1="6" x2="18" y1="6" y2="18"/></svg>
+        );
 
         // --- App Components ---
         const Card = ({ title, icon: Icon, children, action }) => (
-          <div className="bg-white rounded-lg border border-[#E5E7EB] shadow-sm flex flex-col overflow-hidden">
+          <div className="bg-white rounded-lg border border-[#E5E7EB] shadow-sm flex flex-col overflow-hidden h-full">
             <div className="px-5 py-4 border-b border-[#F3F4F6] flex justify-between items-center bg-[#F9FAFB]">
               <div className="flex items-center space-x-2.5">
                 <Icon size={18} className="text-[#6B7280]" />
@@ -79,65 +91,231 @@
         );
 
         const TimeClockWidget = () => {
-          const [isClockedIn, setIsClockedIn] = useState(false);
-          const [clockInTime, setClockInTime] = useState(null);
-          const [elapsedTime, setElapsedTime] = useState(0);
+            const [isClockedIn, setIsClockedIn] = useState(false);
+            const [clockInTime, setClockInTime] = useState(null);
+            const [elapsedMinutes, setElapsedMinutes] = useState(0);
+            const [now, setNow] = useState(new Date());
 
-          useEffect(() => {
-            let interval;
+            // New States for Break and Job Switching interactions
+            const [isOnBreak, setIsOnBreak] = useState(false);
+            const [breaks, setBreaks] = useState([]);
+            const [currentBreakStart, setCurrentBreakStart] = useState(null);
+            const [activeJob, setActiveJob] = useState('Regular Rate, Shop');
+            const [showJobModal, setShowJobModal] = useState(false);
+
+            // Ensure the date always stays current
+            useEffect(() => {
+                const timer = setInterval(() => setNow(new Date()), 60000);
+                return () => clearInterval(timer);
+            }, []);
+
+            // Handle the background time ticking
+            useEffect(() => {
+                let interval;
+                if (isClockedIn && clockInTime) {
+                    const update = () => {
+                        setElapsedMinutes(Math.floor((Date.now() - clockInTime.getTime()) / 60000));
+                    };
+                    update();
+                    interval = setInterval(update, 60000);
+                } else {
+                    setElapsedMinutes(0);
+                }
+                return () => clearInterval(interval);
+            }, [isClockedIn, clockInTime]);
+
+            const handleClockIn = () => {
+                setClockInTime(new Date());
+                setIsClockedIn(true);
+            };
+
+            const handleClockOut = () => {
+                setIsClockedIn(false);
+                setClockInTime(null);
+                setIsOnBreak(false);
+                setBreaks([]);
+                setCurrentBreakStart(null);
+            };
+
+            const handleToggleBreak = () => {
+                if (isOnBreak) {
+                    // End break
+                    setIsOnBreak(false);
+                    const endTime = new Date();
+                    let duration = Math.floor((endTime - currentBreakStart) / 60000);
+                    if (duration < 1) duration = 1; // Show at least 1 min for demo effect if clicked fast
+                    setBreaks([...breaks, { start: currentBreakStart, end: endTime, duration }]);
+                    setCurrentBreakStart(null);
+                } else {
+                    // Start break
+                    setIsOnBreak(true);
+                    setCurrentBreakStart(new Date());
+                }
+            };
+
+            const handleSelectJob = (job) => {
+                setActiveJob(job);
+                setShowJobModal(false);
+            };
+
+            // Format date precisely like the screenshot (e.g., "Sat, Dec 18 MST")
+            const getFormattedDate = (dateObj) => {
+                const formatter = new Intl.DateTimeFormat('en-US', {
+                    weekday: 'short', month: 'short', day: 'numeric', timeZoneName: 'short'
+                });
+                const parts = formatter.formatToParts(dateObj);
+                const weekday = parts.find(p => p.type === 'weekday')?.value;
+                const month = parts.find(p => p.type === 'month')?.value;
+                const day = parts.find(p => p.type === 'day')?.value;
+                const tz = parts.find(p => p.type === 'timeZoneName')?.value || '';
+                return `${weekday}, ${month} ${day} ${tz}`;
+            };
+
+            const dateString = getFormattedDate(now);
+            const elapsedText = `${Math.floor(elapsedMinutes / 60)}h ${elapsedMinutes % 60}m`;
+            
+            const clockInTimeString = clockInTime ? clockInTime.toLocaleTimeString('en-US', { hour12: true, hour: 'numeric', minute: '2-digit', second: '2-digit' }) : '--:--';
+            const clockInShortString = clockInTime ? clockInTime.toLocaleTimeString('en-US', { hour12: true, hour: '2-digit', minute: '2-digit' }) : '';
+
+            // Clocked-in View
             if (isClockedIn) {
-              interval = setInterval(() => {
-                setElapsedTime(Math.floor((Date.now() - clockInTime) / 1000));
-              }, 1000);
-            } else {
-              setElapsedTime(0);
+                return (
+                    <div className="bg-white rounded-lg border border-[#E5E7EB] shadow-sm flex flex-col overflow-hidden h-full relative">
+                        
+                        {/* Job Selection Modal Overlay */}
+                        {showJobModal && (
+                            <div className="absolute inset-0 z-50 flex items-center justify-center bg-[#111827] bg-opacity-40 p-4">
+                                <div className="bg-white rounded-lg shadow-xl w-full max-w-[320px] overflow-hidden">
+                                    <div className="px-5 py-4 border-b border-[#F3F4F6] flex justify-between items-center bg-[#F9FAFB]">
+                                        <h3 className="font-semibold text-[#111827] text-[15px]">Switch Job Code</h3>
+                                        <button onClick={() => setShowJobModal(false)} className="text-[#9CA3AF] hover:text-[#4B5563] transition-colors">
+                                            <XIcon size={20} />
+                                        </button>
+                                    </div>
+                                    <div className="p-2 space-y-1">
+                                        {['Regular Rate, Shop', 'Overtime, Shop', 'Training', 'Paid Time Off (PTO)'].map(job => (
+                                            <button 
+                                                key={job}
+                                                onClick={() => handleSelectJob(job)}
+                                                className={`w-full flex items-center justify-between px-4 py-3 rounded-md text-[14px] transition-colors ${activeJob === job ? 'bg-[#ECFDF5] text-[#059669] font-medium' : 'hover:bg-[#F9FAFB] text-[#374151]'}`}
+                                            >
+                                                {job}
+                                                {activeJob === job && <CheckCircle2 size={16} className="text-[#059669]" />}
+                                            </button>
+                                        ))}
+                                    </div>
+                                </div>
+                            </div>
+                        )}
+
+                        {/* Dark Maroon Header */}
+                        <div className="bg-gradient-to-br from-[#271E27] to-[#401C2B] text-white px-5 py-6 pb-12 transition-colors duration-500">
+                            <h2 className="text-[17px] font-semibold tracking-wide">{dateString}</h2>
+                            <p className="text-[15px] font-bold mt-1">{elapsedText}</p>
+                            <div className="flex items-center space-x-2.5 mt-4">
+                                <div className={`w-2.5 h-2.5 rounded-full ${isOnBreak ? 'bg-[#F59E0B] animate-pulse' : 'bg-[#10B981]'}`}></div>
+                                <span className="text-[14px] font-medium opacity-90">{isOnBreak ? 'On Break' : activeJob}</span>
+                            </div>
+                        </div>
+
+                        <div className="flex-1 flex flex-col bg-white">
+                            {/* Floating Action Bar */}
+                            <div className="px-4 -mt-8 relative z-10">
+                                <div className="bg-white rounded border border-[#E5E7EB] shadow-sm flex divide-x divide-[#F3F4F6]">
+                                    <button onClick={handleToggleBreak} className={`flex-1 py-3.5 flex flex-col items-center justify-center space-y-1.5 transition-colors rounded-l ${isOnBreak ? 'bg-[#FFFBEB] hover:bg-[#FEF3C7]' : 'hover:bg-[#F9FAFB]'}`}>
+                                        <Coffee size={18} className={isOnBreak ? "text-[#D97706]" : "text-[#374151]"}/>
+                                        <span className={`text-[11px] font-medium ${isOnBreak ? "text-[#D97706]" : "text-[#374151]"}`}>{isOnBreak ? 'End break' : 'Take a break'}</span>
+                                    </button>
+                                    <button onClick={() => setShowJobModal(true)} className="flex-1 py-3.5 flex flex-col items-center justify-center space-y-1.5 hover:bg-[#F9FAFB] transition-colors">
+                                        <RefreshCw size={18} className="text-[#374151]"/>
+                                        <span className="text-[11px] font-medium text-[#374151]">Switch jobs</span>
+                                    </button>
+                                    <button onClick={handleClockOut} className="flex-1 py-3.5 flex flex-col items-center justify-center space-y-1.5 hover:bg-red-50 transition-colors rounded-r">
+                                        <Clock size={18} className="text-[#DC2626]"/>
+                                        <span className="text-[11px] font-medium text-[#DC2626]">Clock out</span>
+                                    </button>
+                                </div>
+                            </div>
+
+                            {/* Content Body */}
+                            <div className="p-5 overflow-y-auto">
+                                <div className="flex border border-[#E5E7EB] rounded py-3.5 px-2 mb-6 shadow-sm">
+                                    <div className="flex-1 border-r border-[#E5E7EB]">
+                                        <p className="text-[12px] text-[#6B7280] text-center font-medium">Clock in</p>
+                                        <p className="text-[13px] font-medium text-[#111827] text-center mt-1.5">{clockInTimeString}</p>
+                                    </div>
+                                    <div className="flex-1">
+                                        <p className="text-[12px] text-[#6B7280] text-center font-medium">Clock out</p>
+                                        <p className="text-[13px] font-medium text-[#9CA3AF] text-center mt-1.5">In Progress</p>
+                                    </div>
+                                </div>
+
+                                <h3 className="text-[14px] font-semibold text-[#374151] mb-3">Job codes</h3>
+                                <div className="flex justify-between items-center border-b border-[#F3F4F6] pb-3 mb-4">
+                                    <div>
+                                        <p className="text-[13px] font-medium text-[#111827]">{activeJob}</p>
+                                        <p className="text-[12px] text-[#6B7280] mt-0.5">{clockInShortString} - Now</p>
+                                    </div>
+                                    <p className="text-[13px] font-semibold text-[#6B7280]">{elapsedText}</p>
+                                </div>
+                                
+                                <h3 className="text-[14px] font-semibold text-[#374151] mb-2">Breaks</h3>
+                                {breaks.length === 0 && !isOnBreak ? (
+                                    <p className="text-[13px] text-[#9CA3AF]">No breaks recorded.</p>
+                                ) : (
+                                    <div className="space-y-2.5">
+                                        {breaks.map((b, i) => (
+                                            <div key={i} className="flex justify-between items-center bg-[#F9FAFB] px-3 py-2.5 rounded border border-[#F3F4F6]">
+                                                <div className="flex items-center space-x-2.5">
+                                                    <Coffee size={14} className="text-[#6B7280]"/>
+                                                    <p className="text-[13px] text-[#374151] font-medium">Meal Break</p>
+                                                </div>
+                                                <p className="text-[13px] font-medium text-[#6B7280]">{b.duration}m</p>
+                                            </div>
+                                        ))}
+                                        {isOnBreak && (
+                                            <div className="flex justify-between items-center bg-[#FFFBEB] border border-[#FEF3C7] px-3 py-2.5 rounded">
+                                                <div className="flex items-center space-x-2.5">
+                                                    <div className="w-2 h-2 rounded-full bg-[#F59E0B] animate-pulse"></div>
+                                                    <p className="text-[13px] text-[#D97706] font-medium">Break in progress</p>
+                                                </div>
+                                                <p className="text-[13px] text-[#D97706] font-medium">Now</p>
+                                            </div>
+                                        )}
+                                    </div>
+                                )}
+                            </div>
+                        </div>
+                    </div>
+                );
             }
-            return () => clearInterval(interval);
-          }, [isClockedIn, clockInTime]);
 
-          const handleToggleClock = () => {
-            if (!isClockedIn) {
-              setClockInTime(Date.now());
-              setIsClockedIn(true);
-            } else {
-              setIsClockedIn(false);
-              setClockInTime(null);
-            }
-          };
-
-          const formatTime = (totalSeconds) => {
-            const hours = Math.floor(totalSeconds / 3600);
-            const minutes = Math.floor((totalSeconds % 3600) / 60);
-            const seconds = totalSeconds % 60;
-            return `${hours.toString().padStart(2, '0')}:${minutes.toString().padStart(2, '0')}:${seconds.toString().padStart(2, '0')}`;
-          };
-
-          return (
-            <div className="flex flex-col items-center justify-center h-full py-4 space-y-8">
-              <div className="text-center space-y-1">
-                <div className="text-[40px] font-medium text-[#111827] tabular-nums tracking-tight font-mono">
-                  {isClockedIn ? formatTime(elapsedTime) : '00:00:00'}
+            // Clocked-out View
+            return (
+                <div className="bg-white rounded-lg border border-[#E5E7EB] shadow-sm flex flex-col overflow-hidden h-full">
+                    <div className="px-5 py-4 border-b border-[#F3F4F6] flex justify-between items-center bg-[#F9FAFB]">
+                        <div className="flex items-center space-x-2.5">
+                            <Clock size={18} className="text-[#6B7280]" />
+                            <h2 className="text-[15px] font-semibold text-[#374151]">Timecard</h2>
+                        </div>
+                    </div>
+                    <div className="p-6 flex-1 flex flex-col justify-center items-center space-y-6">
+                        <div className="w-16 h-16 rounded-full bg-[#ECFDF5] flex items-center justify-center">
+                            <Clock size={28} className="text-[#059669]" />
+                        </div>
+                        <div className="text-center space-y-1">
+                            <p className="text-[16px] font-semibold text-[#111827]">Ready for your shift?</p>
+                            <p className="text-[13px] text-[#6B7280]">Clock in to start tracking your time.</p>
+                        </div>
+                        <button
+                            onClick={handleClockIn}
+                            className="w-full py-2.5 bg-[#059669] hover:bg-[#047857] text-white rounded font-medium text-[14px] transition-all shadow-sm"
+                        >
+                            Clock in
+                        </button>
+                    </div>
                 </div>
-                <p className="text-[13px] text-[#6B7280] font-medium">
-                  {isClockedIn ? 'Currently Clocked In' : 'Currently Clocked Out'}
-                </p>
-              </div>
-
-              <button
-                onClick={handleToggleClock}
-                className={`relative group flex items-center justify-center w-32 h-32 rounded-full transition-all shadow-md hover:shadow-lg ${
-                  isClockedIn 
-                    ? 'bg-[#DC2626] hover:bg-[#B91C1C]' 
-                    : 'bg-[#059669] hover:bg-[#047857]'
-                }`}
-              >
-                <div className={`absolute inset-0 rounded-full border-4 opacity-20 ${isClockedIn ? 'border-white' : 'border-white'}`}></div>
-                <span className="text-white font-semibold text-lg tracking-wide z-10">
-                  {isClockedIn ? 'CLOCK OUT' : 'CLOCK IN'}
-                </span>
-              </button>
-            </div>
-          );
+            );
         };
 
         const PayslipsWidget = () => {
@@ -261,9 +439,8 @@
 
                 <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5">
                   <div className="lg:col-span-1">
-                    <Card title="Time & Attendance" icon={Clock}>
-                      <TimeClockWidget />
-                    </Card>
+                    {/* The TimeClock widget now controls its own card layout entirely */}
+                    <TimeClockWidget />
                   </div>
                   
                   <div className="lg:col-span-2">
