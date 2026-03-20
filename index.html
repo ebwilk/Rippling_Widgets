@@ -1,0 +1,236 @@
+import React, { useState, useEffect } from 'react';
+import { Clock, FileText, Shield, Download, ChevronRight, CheckCircle2, AlertCircle } from 'lucide-react';
+
+const Card = ({ title, icon: Icon, children, action }) => (
+  <div className="bg-white rounded-lg border border-[#E5E7EB] shadow-sm flex flex-col overflow-hidden">
+    <div className="px-5 py-4 border-b border-[#F3F4F6] flex justify-between items-center bg-[#F9FAFB]">
+      <div className="flex items-center space-x-2.5">
+        <Icon size={18} className="text-[#6B7280]" />
+        <h2 className="text-[15px] font-semibold text-[#374151]">{title}</h2>
+      </div>
+      {action && (
+        <button 
+          onClick={() => window.open('https://app.rippling.com/dashboard', '_blank')}
+          className="text-[13px] font-medium text-[#2563EB] hover:text-[#1D4ED8] transition-colors"
+        >
+          {action}
+        </button>
+      )}
+    </div>
+    <div className="p-5 flex-1 flex flex-col">
+      {children}
+    </div>
+  </div>
+);
+
+const TimeClockWidget = () => {
+  const [isClockedIn, setIsClockedIn] = useState(false);
+  const [clockInTime, setClockInTime] = useState(null);
+  const [elapsedTime, setElapsedTime] = useState(0);
+
+  useEffect(() => {
+    let interval;
+    if (isClockedIn) {
+      interval = setInterval(() => {
+        setElapsedTime(Math.floor((Date.now() - clockInTime) / 1000));
+      }, 1000);
+    } else {
+      setElapsedTime(0);
+    }
+    return () => clearInterval(interval);
+  }, [isClockedIn, clockInTime]);
+
+  const handleToggleClock = () => {
+    if (!isClockedIn) {
+      setClockInTime(Date.now());
+      setIsClockedIn(true);
+    } else {
+      setIsClockedIn(false);
+      setClockInTime(null);
+    }
+  };
+
+  const formatTime = (totalSeconds) => {
+    const hours = Math.floor(totalSeconds / 3600);
+    const minutes = Math.floor((totalSeconds % 3600) / 60);
+    const seconds = totalSeconds % 60;
+    return `${hours.toString().padStart(2, '0')}:${minutes.toString().padStart(2, '0')}:${seconds.toString().padStart(2, '0')}`;
+  };
+
+  return (
+    <div className="flex flex-col items-center justify-center h-full py-4 space-y-8">
+      <div className="text-center space-y-1">
+        <div className="text-[40px] font-medium text-[#111827] tabular-nums tracking-tight font-mono">
+          {isClockedIn ? formatTime(elapsedTime) : '00:00:00'}
+        </div>
+        <p className="text-[13px] text-[#6B7280] font-medium">
+          {isClockedIn ? 'Currently Clocked In' : 'Currently Clocked Out'}
+        </p>
+      </div>
+
+      <button
+        onClick={handleToggleClock}
+        className={`relative group flex items-center justify-center w-32 h-32 rounded-full transition-all shadow-md hover:shadow-lg ${
+          isClockedIn 
+            ? 'bg-[#DC2626] hover:bg-[#B91C1C]' 
+            : 'bg-[#059669] hover:bg-[#047857]'
+        }`}
+      >
+        <div className={`absolute inset-0 rounded-full border-4 opacity-20 ${isClockedIn ? 'border-white' : 'border-white'}`}></div>
+        <span className="text-white font-semibold text-lg tracking-wide z-10">
+          {isClockedIn ? 'CLOCK OUT' : 'CLOCK IN'}
+        </span>
+      </button>
+    </div>
+  );
+};
+
+const PayslipsWidget = () => {
+  // Generate dynamic dates so the demo never looks stale
+  const getRecentDate = (daysAgo) => {
+    const d = new Date();
+    d.setDate(d.getDate() - daysAgo);
+    return d.toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' });
+  };
+
+  const payslips = [
+    { id: 1, date: getRecentDate(5), amount: '$2,450.00', status: 'Paid' },
+    { id: 2, date: getRecentDate(20), amount: '$2,450.00', status: 'Paid' },
+    { id: 3, date: getRecentDate(35), amount: '$2,450.00', status: 'Paid' },
+  ];
+
+  return (
+    <div className="flex flex-col h-full justify-between">
+      <div className="space-y-1">
+        {payslips.map((slip) => (
+          <div 
+            key={slip.id} 
+            onClick={() => window.open('https://app.rippling.com/payroll', '_blank')}
+            className="flex items-center justify-between p-3 hover:bg-[#F9FAFB] rounded-md transition-colors group cursor-pointer border border-transparent"
+          >
+            <div className="flex items-center space-x-4">
+              <div className="w-10 h-10 rounded-full bg-[#ECFDF5] flex items-center justify-center text-[#059669]">
+                <FileText size={18} />
+              </div>
+              <div>
+                <p className="text-[14px] font-semibold text-[#111827]">{slip.date}</p>
+                <p className="text-[12px] text-[#6B7280]">{slip.status} • Direct Deposit</p>
+              </div>
+            </div>
+            <div className="flex items-center space-x-4">
+              <span className="text-[15px] font-semibold text-[#111827]">{slip.amount}</span>
+              <button 
+                onClick={(e) => {
+                  e.stopPropagation();
+                  window.open('https://app.rippling.com/payroll/payslips', '_blank');
+                }}
+                className="text-[#9CA3AF] hover:text-[#4B5563] opacity-0 group-hover:opacity-100 transition-opacity"
+              >
+                <Download size={18} />
+              </button>
+            </div>
+          </div>
+        ))}
+      </div>
+      <button 
+        onClick={() => window.open('https://app.rippling.com/payroll', '_blank')}
+        className="mt-4 w-full py-2 text-[13px] font-semibold text-[#374151] bg-white border border-[#D1D5DB] rounded hover:bg-[#F9FAFB] transition-colors shadow-sm"
+      >
+        View All History
+      </button>
+    </div>
+  );
+};
+
+const PoliciesWidget = () => {
+  const policies = [
+    { id: 1, title: '2026 Employee Handbook', required: true, completed: false },
+    { id: 2, title: 'Information Security Policy', required: true, completed: true },
+    { id: 3, title: 'Travel & Expense Guidelines', required: false, completed: false },
+  ];
+
+  return (
+    <div className="space-y-2.5">
+      {policies.map((policy) => (
+        <div 
+          key={policy.id} 
+          onClick={() => window.open('https://app.rippling.com/company/policies', '_blank')}
+          className="flex items-start justify-between p-3 border border-[#E5E7EB] rounded-md hover:border-[#D1D5DB] hover:bg-[#F9FAFB] transition-all cursor-pointer group shadow-sm"
+        >
+          <div className="flex items-start space-x-3">
+            <div className="mt-0.5">
+              {policy.completed ? (
+                <CheckCircle2 size={16} className="text-[#059669]" />
+              ) : policy.required ? (
+                <AlertCircle size={16} className="text-[#D97706]" />
+              ) : (
+                <FileText size={16} className="text-[#9CA3AF]" />
+              )}
+            </div>
+            <div>
+              <p className={`text-[13px] font-medium leading-tight ${policy.completed ? 'text-[#6B7280]' : 'text-[#374151]'}`}>
+                {policy.title}
+              </p>
+              {policy.required && !policy.completed && (
+                <span className="inline-flex items-center px-2 py-0.5 rounded text-[11px] font-bold bg-[#FEF3C7] text-[#B45309] mt-1.5 uppercase tracking-wider">
+                  Action Required
+                </span>
+              )}
+            </div>
+          </div>
+          <ChevronRight size={16} className="text-[#9CA3AF] group-hover:text-[#4B5563] transition-colors mt-0.5" />
+        </div>
+      ))}
+    </div>
+  );
+};
+
+export default function App() {
+  // Read name from URL parameter for personalized sales demos (e.g., ?name=Sarah)
+  const urlParams = new URLSearchParams(window.location.search);
+  const employeeName = urlParams.get('name') || 'Alex';
+  
+  // Dynamic greeting based on time of day
+  const hour = new Date().getHours();
+  const greeting = hour < 12 ? 'Good morning' : hour < 18 ? 'Good afternoon' : 'Good evening';
+
+  return (
+    <div className="min-h-screen bg-[#F3F4F6] p-6 md:p-8" style={{ fontFamily: '"Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif' }}>
+      <div className="max-w-5xl mx-auto space-y-6">
+        
+        {/* Header */}
+        <header className="flex flex-col md:flex-row md:items-end justify-between gap-4 pb-2">
+          <div>
+            <h1 className="text-[28px] font-bold text-[#111827] tracking-tight">{greeting}, {employeeName}</h1>
+            <p className="text-[15px] text-[#6B7280] mt-1">Here's what's happening at your workspace today.</p>
+          </div>
+          <div className="text-[13px] text-[#6B7280] font-medium bg-white px-3 py-1.5 rounded-full border border-[#E5E7EB] shadow-sm">
+            {new Date().toLocaleDateString('en-US', { weekday: 'long', month: 'long', day: 'numeric', year: 'numeric' })}
+          </div>
+        </header>
+
+        {/* Dashboard Grid */}
+        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5">
+          <div className="lg:col-span-1">
+            <Card title="Time & Attendance" icon={Clock}>
+              <TimeClockWidget />
+            </Card>
+          </div>
+          
+          <div className="lg:col-span-2">
+            <Card title="Recent Payslips" icon={FileText} action="Go to Payroll">
+              <PayslipsWidget />
+            </Card>
+          </div>
+
+          <div className="lg:col-span-1">
+            <Card title="Company Policies" icon={Shield} action="View All">
+              <PoliciesWidget />
+            </Card>
+          </div>
+        </div>
+
+      </div>
+    </div>
+  );
+}
